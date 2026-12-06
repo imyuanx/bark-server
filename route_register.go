@@ -3,6 +3,7 @@ package main
 import (
 	"strings"
 
+	"github.com/finb/bark-server/v2/apns"
 	"github.com/finb/bark-server/v2/database"
 
 	"github.com/gofiber/fiber/v2"
@@ -60,12 +61,18 @@ func doRegister(c *fiber.Ctx, compat bool) error {
 		return c.Status(400).JSON(failed(400, "device token is invalid"))
 	}
 
-	// device type is used to select the APNs topic when pushing; default to ios for compatibility
+	// device type selects which APNs credentials later pushes use; default to ios
 	deviceType := strings.ToLower(deviceInfo.DeviceType)
 	if deviceType == "" {
 		deviceType = database.DeviceTypeIOS
 	}
-	if deviceType != database.DeviceTypeIOS && deviceType != database.DeviceTypeWatchOS {
+	if deviceType == database.DeviceTypeMacOS {
+		// Refuse before saving so a Mac is never stored for the official iOS key.
+		if err := apns.MacOSReady(); err != nil {
+			logger.Errorf("macos device registration refused: %v", err)
+			return c.Status(503).JSON(failed(503, "%s", err.Error()))
+		}
+	} else if deviceType != database.DeviceTypeIOS && deviceType != database.DeviceTypeWatchOS {
 		return c.Status(400).JSON(failed(400, "invalid device type: %s", deviceInfo.DeviceType))
 	}
 	deviceInfo.DeviceType = deviceType

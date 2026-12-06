@@ -2,10 +2,12 @@ package database
 
 import "encoding/json"
 
-// Supported device types
+// Supported device types.
+// macos is delivered with the separate macOS APNs credentials, not the official iOS key.
 const (
 	DeviceTypeIOS     = "ios"
 	DeviceTypeWatchOS = "watchos"
+	DeviceTypeMacOS   = "macos"
 )
 
 // DeviceRecord describes a registered device's APNs token and device type.

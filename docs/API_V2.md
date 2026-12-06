@@ -265,6 +265,24 @@ curl_close($curl);
 echo $response;
 ```
 
+## Register
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| device_token | string | APNs device token |
+| device_key (optional) | string | Existing device key to update. Omitted on a new registration |
+| device_type (optional) | string | `ios` (default), `watchos`, or `macos` |
+
+`device_type` is stored with the device and selects APNs credentials for later pushes. `ios` and `watchos` use the server's built-in official credentials. `macos` uses the separate macOS key and topic from the environment or `macos-apns.json`. See the README section "macOS clients" for `BARK_MACOS_APNS_KEY_FILE`, `BARK_MACOS_APNS_KEY`, `BARK_MACOS_APNS_KEY_ID`, `BARK_MACOS_APNS_TEAM_ID`, `BARK_MACOS_APNS_TOPIC`, and `BARK_MACOS_APNS_CONFIG`.
+
+If those macOS settings are missing or invalid, `macos` registration returns HTTP 503 and the device is not saved. iOS and watchOS registration does not read that configuration. Push requests are unchanged: the stored device type chooses the client.
+
+```sh
+curl -X POST "http://127.0.0.1:8080/register" \
+     -H 'Content-Type: application/json; charset=utf-8' \
+     -d '{"device_token":"<apns device token>","device_type":"macos"}'
+```
+
 ## Misc
 
 ### Ping

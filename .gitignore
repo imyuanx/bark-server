@@ -15,3 +15,8 @@ bark-server
 dist
 .idea/
 .vscode/
+
+# Local macOS APNs credentials. Copy the example files and fill them in outside git.
+*.p8
+macos-apns.json
+.env.macos
