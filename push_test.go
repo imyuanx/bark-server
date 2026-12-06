@@ -2,18 +2,19 @@ package main
 
 import (
 	"bytes"
+	"io"
 	"net/http"
+	"os"
 	"testing"
 	"time"
-
-	"io"
 
 	"github.com/finb/bark-server/v2/database"
 	"github.com/gofiber/fiber/v2"
 	jsoniter "github.com/json-iterator/go"
 )
 
-// Before running the tests, a valid deviceToken must be set. Otherwise, the tests will fail.
+// Live APNs integration tests require a real deviceToken. Leave it empty to skip
+// those tests. Registration and macOS routing tests do not use this value.
 const (
 	deviceToken = ""
 	key         = "MemoryBaseKey"
@@ -22,16 +23,22 @@ const (
 var app *fiber.App
 
 func TestMain(m *testing.M) {
-	if deviceToken == "" {
-		panic("deviceToken is not set")
-	}
 	db = database.NewMemBase()
-	db.SaveDeviceTokenByKey(key, deviceToken, database.DeviceTypeIOS)
+	if deviceToken != "" {
+		_, _ = db.SaveDeviceTokenByKey(key, deviceToken, database.DeviceTypeIOS)
+	}
 	app = NewServer()
-	m.Run()
+	os.Exit(m.Run())
+}
+
+func skipWithoutDeviceToken(t *testing.T) {
+	if deviceToken == "" {
+		t.Skip("deviceToken is not set; skipping live APNs integration test")
+	}
 }
 
 func TestRegister(t *testing.T) {
+	skipWithoutDeviceToken(t)
 	Endpoint(t, []APITestCase{
 		{
 			Name:           "Normal registration",
@@ -69,6 +76,7 @@ func TestRegister(t *testing.T) {
 }
 
 func TestPushTitleAndBody(t *testing.T) {
+	skipWithoutDeviceToken(t)
 	// Correct push
 	Endpoint(t, []APITestCase{
 		{
@@ -199,6 +207,7 @@ func TestPushTitleAndBody(t *testing.T) {
 }
 
 func TestCiphertext(t *testing.T) {
+	skipWithoutDeviceToken(t)
 	Endpoint(t, []APITestCase{
 		{
 			Name:           "Send encrypted push",
@@ -236,6 +245,7 @@ func TestCiphertext(t *testing.T) {
 }
 
 func TestBatchPush(t *testing.T) {
+	skipWithoutDeviceToken(t)
 	Endpoint(t, []APITestCase{
 		{
 			Name:           "Batch Push",
@@ -297,6 +307,7 @@ func Endpoint(t *testing.T, tc []APITestCase) {
 	for _, tt := range tc {
 		t.Run(tt.Name, func(t *testing.T) {
 			req, _ := http.NewRequest(tt.Method, tt.URL, bytes.NewBufferString(tt.Body))
+			req.Host = "127.0.0.1"
 			if tt.IsJson {
 				req.Header.Set("Content-Type", "application/json")
 			} else {

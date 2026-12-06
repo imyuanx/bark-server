@@ -49,9 +49,12 @@ const (
 
 var clients = make(chan *apns2.Client, 1)
 
-// Initialize APNS client pool
+// Initialize APNS client pool.
+// The official pool is created first. macOS credentials are loaded separately and
+// a missing or invalid macOS configuration does not stop official client setup.
 func init() {
 	ReCreateAPNS(1)
+	_ = ReloadMacOS(1)
 }
 
 func ReCreateAPNS(maxClientCount int) error {
@@ -131,12 +134,9 @@ func Push(msg *PushMessage) (code int, err error) {
 		pl.Custom(strings.ToLower(k), fmt.Sprintf("%v", v))
 	}
 
-	client := <-clients // grab a client from the pool
-	clients <- client   // add the client back to the pool
-
-	notificationTopic := topic
-	if msg.DeviceType == "watchos" {
-		notificationTopic = watchOSTopic
+	client, notificationTopic, err := selectClient(msg.DeviceType)
+	if err != nil {
+		return 500, err
 	}
 
 	resp, err := client.Push(&apns2.Notification{

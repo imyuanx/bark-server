@@ -292,7 +292,14 @@ func getAppFlags() []cli.Flag {
 			Usage:   "Maximum number of APNs client connections",
 			EnvVars: []string{"BARK_SERVER_MAX_APNS_CLIENT_COUNT"},
 			Value:   1,
-			Action:  func(ctx *cli.Context, v int) error { return apns.ReCreateAPNS(v) },
+			Action: func(ctx *cli.Context, v int) error {
+				if err := apns.ReCreateAPNS(v); err != nil {
+					return err
+				}
+				// Resize the macOS pool with the same count. Failures stay on the macOS path.
+				apns.SetMacOSClientCount(v)
+				return nil
+			},
 		},
 		&cli.IntFlag{
 			Name:    "concurrency",
